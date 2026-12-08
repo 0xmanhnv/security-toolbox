@@ -5,7 +5,7 @@
 # a missing or mismatched checksum.
 #
 #   fetch.sh <tool>              tool: nuclei httpx subfinder katana ffuf dalfox jq rg
-#                                      sqlmap nuclei-templates
+#                                      foundry sqlmap nuclei-templates
 #
 # Versions come from the stage's build args (NUCLEI_VERSION, ...); the defaults live
 # at the top of the Dockerfile and must match manifest.json.
@@ -97,6 +97,18 @@ case "$tool" in
     verify /tmp/jq "$(sum_for "$asset" /tmp/sums.txt)"
     install -m 0755 /tmp/jq /out/bin/jq; rm -f /tmp/jq /tmp/sums.txt
     /out/bin/jq --version ;;
+  foundry)
+    # One tarball holds forge, cast, anvil and chisel; its .sha256 file names the hash.
+    asset="foundry_${FOUNDRY_VERSION}_linux_${arch}.tar.gz"
+    rel="$base/foundry-rs/foundry/releases/download/$FOUNDRY_VERSION"
+    fetch "$rel/$asset" /tmp/t.tgz
+    fetch "$rel/foundry_${FOUNDRY_VERSION}_linux_${arch}.sha256" /tmp/sums.txt
+    verify /tmp/t.tgz "$(awk '{print $1; exit}' /tmp/sums.txt)"
+    mkdir -p /tmp/td && tar -xzf /tmp/t.tgz -C /tmp/td; rm -f /tmp/t.tgz /tmp/sums.txt
+    for b in forge cast anvil chisel; do find /tmp/td -type f -name "$b" -exec install -m 0755 {} /out/bin/ \; ; \
+      [ -x "/out/bin/$b" ] || { echo "$b not found in the foundry release archive" >&2; exit 1; }; done
+    rm -rf /tmp/td
+    /out/bin/forge --version ;;
   rg)
     asset="ripgrep-${RIPGREP_VERSION}-${RG_TRIPLE}.tar.gz"
     rel="$base/BurntSushi/ripgrep/releases/download/$RIPGREP_VERSION"

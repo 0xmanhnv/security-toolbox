@@ -57,7 +57,15 @@
      "match": "DiG (\\d+\\.\\d+\\.\\d+)", "notes": "for an interactive root shell"},
     {"name": "nc", "version": "1.219", "source": "apt:netcat-openbsd", "probe": ["nc", "-h"],
      "match": "OpenBSD netcat \\(Debian patchlevel (\\d+\\.\\d+)",
-     "notes": "for an interactive root shell"}
+     "notes": "for an interactive root shell"},
+    {"name": "go", "version": "1.27.4", "arg": "GO_VERSION", "source": "docker:golang:1.27.4-bookworm",
+     "probe": ["go", "version"], "match": "go(\\d+\\.\\d+\\.\\d+)", "notes": "Go toolchain; GOTOOLCHAIN=local, so it never fetches another one"},
+    {"name": "forge", "version": "1.10.0", "arg": "FOUNDRY_VERSION", "source": "github:foundry-rs/foundry",
+     "probe": ["forge", "--version"], "match": "Version: (\\d+\\.\\d+\\.\\d+)", "notes": "Foundry"},
+    {"name": "cast", "version": "1.10.0", "arg": "FOUNDRY_VERSION", "source": "github:foundry-rs/foundry",
+     "probe": ["cast", "--version"], "match": "Version: (\\d+\\.\\d+\\.\\d+)", "notes": "Foundry"},
+    {"name": "anvil", "version": "1.10.0", "arg": "FOUNDRY_VERSION", "source": "github:foundry-rs/foundry",
+     "probe": ["anvil", "--version"], "match": "Version: (\\d+\\.\\d+\\.\\d+)", "notes": "Foundry; a local chain"}
   ],
   "python": [
     {"name": "requests", "version": "2.34.2", "import": "requests"},
