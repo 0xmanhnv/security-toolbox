@@ -36,7 +36,14 @@ ARG SQLMAP_COMMIT=6faa9bb929347189a62c046d7d02349140e9933d
 # as the image.
 ARG JSLUICE_VERSION=v0.0.0-20240110145140-0ddfab153e06
 ARG JSLUICE_SUM=h1:xa/dJgg1qpWdIyr7tQcTV2TUPgBK/f0TTMLMmD5GqjQ=
-ARG GO_BUILD_IMAGE=golang:1.27.3-bookworm
+ARG GO_BUILD_IMAGE=golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+# The Go toolchain shipped in the image for building and fetching modules: the build
+# image's own /usr/local/go, so it is the same pinned release. Kept in step with
+# GO_BUILD_IMAGE.
+ARG GO_VERSION=1.27.4
+# Foundry (forge, cast, anvil, chisel) for smart-contract work. A stable release,
+# checked against the .sha256 file the release publishes.
+ARG FOUNDRY_VERSION=v1.10.0
 # nuclei templates: one pinned release, cut down by scripts/nuclei-templates-prune.py to
 # a conservative HTTP-only subset (no intrusive, DoS, fuzzing, brute force, default-login,
 # OSINT/PII, token-spray, OAST or third-party templates). Ship the full set instead by
@@ -89,6 +96,11 @@ ARG JQ_VERSION
 ARG RIPGREP_VERSION
 RUN toolbox-fetch ffuf && toolbox-fetch dalfox && toolbox-fetch jq && toolbox-fetch rg
 
+FROM fetch-base AS fetch-foundry
+ARG TARGETARCH
+ARG FOUNDRY_VERSION
+RUN toolbox-fetch foundry
+
 FROM fetch-base AS fetch-sqlmap
 ARG TARGETARCH
 ARG SQLMAP_VERSION
@@ -124,6 +136,8 @@ COPY --from=fetch-sqlmap /out/bin/ /usr/local/bin/
 COPY --from=fetch-sqlmap /out/opt/ /opt/
 COPY --from=fetch-templates /out/opt/ /opt/
 COPY --from=build-jsluice /out/bin/ /usr/local/bin/
+COPY --from=fetch-foundry /out/bin/ /usr/local/bin/
+COPY --from=build-jsluice /usr/local/go/ /usr/local/go/
 
 # ---------------------------------------------------------------- toolbox ---
 FROM python:3.12-slim-bookworm AS toolbox
@@ -169,7 +183,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # (/opt/nuclei-templates, read-only; the sandbox user's nuclei config points there, so
 # `nuclei -id ...` and `-tags ...` work without -t and nothing is downloaded).
 COPY --link --from=tools / /
-RUN nuclei -version -duc >/dev/null 2>&1 && httpx -version -duc && subfinder -version -duc && katana -version -duc \
+# The Go toolchain is on every user's PATH; GOTOOLCHAIN=local keeps it from fetching
+# another one.
+ENV PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local
+RUN go version && forge --version && cast --version && anvil --version \
+    && nuclei -version -duc >/dev/null 2>&1 && httpx -version -duc && subfinder -version -duc && katana -version -duc \
     && ffuf -V >/dev/null && dalfox --version >/dev/null && sqlmap --version >/dev/null && jq --version && rg --version \
     && printf 'fetch("/api/v1/users?id=1")' > /tmp/j.js && jsluice urls /tmp/j.js | grep -q '/api/v1/users' && rm /tmp/j.js
 
